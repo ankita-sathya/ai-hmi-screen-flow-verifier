@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI HMI Screen Flow Verifier</title>
+    <style>
+        body {
+            background-color: #121212;
+            color: #ffffff;
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+        textarea, button, pre {
+            width: 100%;
+            margin-top: 10px;
+        }
+        pre {
+            background-color: #282c34;
+            padding: 10px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>AI HMI Screen Flow Verifier</h1>
+    <textarea id="input" rows="10" placeholder='[
+        {"timestamp": 1, "screen": "home", "next_screen": "menu"},
+        {"timestamp": 2, "screen": "menu", "next_screen": "settings"},
+        {"timestamp": 3, "screen": "settings", "next_screen": "end"}
+    ]'></textarea>
+    <button id="run">Run</button>
+    <pre id="output"></pre>
+
+    <script>
+        function validateTransition(transitions, graph) {
+            let current_state = 'start';
+            for (let transition of transitions) {
+                if (!graph[current_state].hasOwnProperty(transition)) {
+                    return false;
+                }
+                current_state = graph[current_state][transition];
+            }
+            return current_state === 'end';
+        }
+
+        function extractTransitions(log) {
+            return log.map(entry => entry.screen);
+        }
+
+        function buildNavigationGraph(log) {
+            let graph = { 'start': {} };
+            let current_state = 'start';
+            for (let entry of log) {
+                if (!graph[current_state].hasOwnProperty(entry.screen)) {
+                    graph[current_state][entry.screen] = entry.next_screen;
+                    if (!graph.hasOwnProperty(entry.next_screen)) {
+                        graph[entry.next_screen] = {};
+                    }
+                }
+                current_state = entry.next_screen;
+            }
+            graph['end'] = {};
+            return graph;
+        }
+
+        function demo() {
+            const log = JSON.parse(document.getElementById('input').value);
+            const transitions = extractTransitions(log);
+            const graph = buildNavigationGraph(log);
+            const is_valid = validateTransition(transitions, graph);
+            return { log, transitions, graph, is_valid };
+        }
+
+        document.getElementById('run').addEventListener('click', () => {
+            const result = demo();
+            document.getElementById('output').textContent = JSON.stringify(result, null, 2);
+        });
+
+        window.onload = () => {
+            const result = demo();
+            document.getElementById('output').textContent = JSON.stringify(result, null, 2);
+        };
+    </script>
+</body>
+</html>
